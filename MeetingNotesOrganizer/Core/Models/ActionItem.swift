@@ -1,5 +1,5 @@
 import Foundation
-enum ActionStatus: String, Codable, CaseIterable, Identifiable {
+enum ActionStatus: String, Codable, CaseIterable, Identifiable, Sendable {
     case open = "Open"
     case inProgress = "In Progress"
     case done = "Done"
@@ -10,7 +10,7 @@ enum ActionStatus: String, Codable, CaseIterable, Identifiable {
 // MARK: - Action Item Model
 
 /// A commitment made during a meeting, with an owner, status, and optional due date.
-struct ActionItem: Identifiable, Codable, Equatable {
+struct ActionItem: Identifiable, Codable, Equatable, Sendable {
     // MARK: - Properties
 
     let id: UUID

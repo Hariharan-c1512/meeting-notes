@@ -12,6 +12,7 @@ final class MeetingFormViewModel: ObservableObject {
     @Published var title: String
     @Published var date: Date
     @Published var project: Project
+    @Published var recurrence: RecurrenceInterval
     /// Attendees separated by commas or newlines.
     @Published var attendeesText: String
     /// One discussion point per line.
@@ -43,6 +44,7 @@ final class MeetingFormViewModel: ObservableObject {
         self.title = ""
         self.date = Date()
         self.project = .department
+        self.recurrence = .none
         self.attendeesText = ""
         self.discussionText = ""
         self.decisionsText = ""
@@ -59,6 +61,7 @@ final class MeetingFormViewModel: ObservableObject {
         self.title = meeting.title
         self.date = meeting.date
         self.project = meeting.project
+        self.recurrence = meeting.recurrence
         self.attendeesText = meeting.attendees.joined(separator: ", ")
         self.discussionText = meeting.discussionPoints.joined(separator: "\n")
         self.decisionsText = meeting.decisions.joined(separator: "\n")
@@ -120,6 +123,7 @@ final class MeetingFormViewModel: ObservableObject {
             title: trimmedTitle,
             date: date,
             project: project,
+            recurrence: recurrence,
             attendees: attendees,
             discussionPoints: discussionText.splitItems(by: .newlines),
             decisions: decisionsText.splitItems(by: .newlines),

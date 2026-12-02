@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 // MARK: - App Entry Point
@@ -7,6 +8,7 @@ import SwiftUI
 struct MeetingNotesOrganizerApp: App {
     // MARK: - App State
 
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var meetingStore = MeetingStore()
     @StateObject private var authViewModel = AuthViewModel()
 
@@ -17,6 +19,17 @@ struct MeetingNotesOrganizerApp: App {
             RootView()
                 .environmentObject(meetingStore)
                 .environmentObject(authViewModel)
+                .modelContainer(meetingStore.modelContainer)
+                .onChange(of: scenePhase) { _, newPhase in
+                    switch newPhase {
+                    case .inactive, .background:
+                        meetingStore.flushPendingChanges()
+                    case .active:
+                        meetingStore.refreshFromStore()
+                    @unknown default:
+                        break
+                    }
+                }
         }
     }
 }

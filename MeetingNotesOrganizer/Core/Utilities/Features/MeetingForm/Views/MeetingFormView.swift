@@ -32,6 +32,11 @@ struct MeetingFormView: View {
                     Text(project.rawValue).tag(project)
                 }
             }
+            Picker("Recurrence", selection: $viewModel.recurrence) {
+                ForEach(RecurrenceInterval.allCases) { interval in
+                    Text(interval.rawValue).tag(interval)
+                }
+            }
         }
     }
 

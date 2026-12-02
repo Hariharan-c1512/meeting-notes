@@ -10,6 +10,7 @@ struct MeetingDetailView: View {
     @StateObject private var viewModel: MeetingDetailViewModel
     @State private var showingEdit = false
     @State private var showingDeleteConfirmation = false
+    @State private var showingPDFPreview = false
     @Environment(\.dismiss) private var dismiss
     private let store: MeetingStore
 
@@ -53,9 +54,26 @@ struct MeetingDetailView: View {
                             .font(.title2.bold())
                         Label(meeting.date.formatted(date: .complete, time: .shortened), systemImage: "calendar")
                         Label(meeting.project.rawValue, systemImage: "folder")
+                        if meeting.recurrence != .none {
+                            Label("Repeats \(meeting.recurrence.rawValue)", systemImage: "repeat")
+                        }
                     }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                }
+
+                if let notice = viewModel.scheduledOccurrenceMessage {
+                    CardView {
+                        HStack {
+                            Text(notice)
+                                .font(.footnote)
+                            Spacer()
+                            Button("Dismiss") {
+                                viewModel.dismissScheduledNotice()
+                            }
+                            .font(.footnote.weight(.semibold))
+                        }
+                    }
                 }
 
                 SectionCard(title: "Attendees", systemImage: "person.2") {
@@ -80,9 +98,41 @@ struct MeetingDetailView: View {
             ToolbarItem(placement: .trailingBarItem) {
                 Menu {
                     Button {
+                        showingPDFPreview = true
+                    } label: {
+                        Label("Preview & Export PDF", systemImage: "doc.richtext")
+                    }
+
+                    ShareLink(
+                        item: MeetingPDFDocument(meeting: meeting),
+                        preview: SharePreview(meeting.title, image: Image(systemName: "doc.richtext"))
+                    ) {
+                        Label("Share as PDF", systemImage: "arrow.down.doc")
+                    }
+
+                    ShareLink(
+                        item: MeetingMarkdownFormatter.markdown(for: meeting),
+                        subject: Text(meeting.title)
+                    ) {
+                        Label("Share as Markdown", systemImage: "doc.plaintext")
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+            }
+            ToolbarItem(placement: .trailingBarItem) {
+                Menu {
+                    Button {
                         showingEdit = true
                     } label: {
                         Label("Edit", systemImage: "pencil")
+                    }
+                    if meeting.recurrence != .none {
+                        Button {
+                            viewModel.scheduleNextOccurrence()
+                        } label: {
+                            Label("Schedule Next Occurrence", systemImage: "repeat.circle")
+                        }
                     }
                     Button(role: .destructive) {
                         showingDeleteConfirmation = true
@@ -109,6 +159,9 @@ struct MeetingDetailView: View {
         }
         .sheet(isPresented: $showingEdit) {
             EditMeetingView(store: store, meeting: meeting)
+        }
+        .sheet(isPresented: $showingPDFPreview) {
+            MeetingPDFPreviewView(meeting: meeting)
         }
     }
 

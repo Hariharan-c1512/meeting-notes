@@ -4,12 +4,18 @@ import Security
 
 // MARK: - Local Authentication Error
 
-/// Errors returned by the local (manual) login flow.
-enum LocalAuthError: LocalizedError {
+/// Errors returned by the local manual login and registration flows.
+enum LocalAuthError: LocalizedError, Equatable {
+    case accountNotFound
+    case accountAlreadyExists
     case invalidCredentials
 
     var errorDescription: String? {
         switch self {
+        case .accountNotFound:
+            return "No account found for this email. Please create an account first."
+        case .accountAlreadyExists:
+            return "An account with this email already exists. Please log in instead."
         case .invalidCredentials:
             return "Email or password is incorrect."
         }
@@ -19,13 +25,14 @@ enum LocalAuthError: LocalizedError {
 // MARK: - Local Authentication Service
 
 /// Secure manual authentication service using Keychain storage.
-/// The first successful login securely stores the normalized email and SHA-256 password hash in the Keychain.
+/// Stores normalized email addresses and SHA-256 password hashes in the Keychain.
 struct LocalAuthService {
     // MARK: - Properties
 
     private let service: String
+    private let accountsKey = "auth.accounts"
     private let emailAccountKey = "auth.email"
-    private let passwordHashAccountKey = "auth.passwordHash"
+    private let legacyPasswordHashAccountKey = "auth.passwordHash"
 
     // MARK: - Initialization
 
@@ -35,37 +42,74 @@ struct LocalAuthService {
         self.service = service
     }
 
-    // MARK: - Authentication Methods
+    // MARK: - Account Inspection
 
-    /// Attempts to sign in with the provided email and password.
-    /// If no credentials have been saved yet, saves them as the local account.
-    /// - Parameters:
-    ///   - email: The user's entered email.
-    ///   - password: The user's entered password.
-    /// - Returns: A Result indicating success or LocalAuthError.
-    func signIn(email: String, password: String) -> Result<Void, LocalAuthError> {
+    /// Indicates whether at least one local account has been registered.
+    var hasRegisteredAccount: Bool {
+        !loadAccounts().isEmpty
+    }
+
+    /// Returns true if an account exists for the given email address.
+    func accountExists(for email: String) -> Bool {
         let normalizedEmail = email.trimmed.lowercased()
-        let passwordHash = Self.hash(password)
+        return loadAccounts()[normalizedEmail] != nil
+    }
 
-        let storedEmail = readKeychain(account: emailAccountKey)
-        let storedHash = readKeychain(account: passwordHashAccountKey)
+    /// Returns the most recently used normalized email stored in the Keychain, if any.
+    func savedEmail() -> String? {
+        if let lastEmail = readKeychain(account: emailAccountKey), !lastEmail.isEmpty {
+            return lastEmail
+        }
+        return loadAccounts().keys.sorted().first
+    }
 
-        if let storedEmail = storedEmail, let storedHash = storedHash {
-            return (storedEmail == normalizedEmail && storedHash == passwordHash)
-                ? .success(())
-                : .failure(.invalidCredentials)
+    // MARK: - Registration & Sign In
+
+    /// Creates a new local account in the Keychain for the given email and password.
+    /// - Parameters:
+    ///   - email: User email address.
+    ///   - password: User password (hashed with SHA-256 before storage).
+    /// - Returns: A Result indicating success or `.accountAlreadyExists`.
+    func register(email: String, password: String) -> Result<Void, LocalAuthError> {
+        let normalizedEmail = email.trimmed.lowercased()
+        var accounts = loadAccounts()
+
+        guard accounts[normalizedEmail] == nil else {
+            return .failure(.accountAlreadyExists)
         }
 
-        // First-time setup: persist these credentials as the local account
+        accounts[normalizedEmail] = Self.hash(password)
+        saveAccounts(accounts)
         saveKeychain(account: emailAccountKey, value: normalizedEmail)
-        saveKeychain(account: passwordHashAccountKey, value: passwordHash)
         return .success(())
     }
 
-    /// Clears any saved login credentials from the Keychain.
+    /// Attempts to sign in with an existing local account stored in the Keychain.
+    /// - Parameters:
+    ///   - email: The user's entered email.
+    ///   - password: The user's entered password.
+    /// - Returns: `.success`, `.accountNotFound`, or `.invalidCredentials`.
+    func signIn(email: String, password: String) -> Result<Void, LocalAuthError> {
+        let normalizedEmail = email.trimmed.lowercased()
+        let accounts = loadAccounts()
+
+        guard let storedHash = accounts[normalizedEmail] else {
+            return .failure(.accountNotFound)
+        }
+
+        guard storedHash == Self.hash(password) else {
+            return .failure(.invalidCredentials)
+        }
+
+        saveKeychain(account: emailAccountKey, value: normalizedEmail)
+        return .success(())
+    }
+
+    /// Clears all saved login credentials from the Keychain.
     func resetAccount() {
+        deleteKeychain(account: accountsKey)
         deleteKeychain(account: emailAccountKey)
-        deleteKeychain(account: passwordHashAccountKey)
+        deleteKeychain(account: legacyPasswordHashAccountKey)
     }
 
     // MARK: - Hashing Helper
@@ -79,6 +123,34 @@ struct LocalAuthService {
     }
 
     // MARK: - Keychain Operations
+
+    private func loadAccounts() -> [String: String] {
+        if let rawJSON = readKeychain(account: accountsKey),
+           let data = rawJSON.data(using: .utf8),
+           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+            return decoded
+        }
+
+        // Migrate legacy single-account Keychain keys if present
+        if let legacyEmail = readKeychain(account: emailAccountKey),
+           let legacyHash = readKeychain(account: legacyPasswordHashAccountKey),
+           !legacyEmail.isEmpty {
+            let migrated = [legacyEmail: legacyHash]
+            saveAccounts(migrated)
+            deleteKeychain(account: legacyPasswordHashAccountKey)
+            return migrated
+        }
+
+        return [:]
+    }
+
+    private func saveAccounts(_ accounts: [String: String]) {
+        guard let data = try? JSONEncoder().encode(accounts),
+              let encoded = String(data: data, encoding: .utf8) else {
+            return
+        }
+        saveKeychain(account: accountsKey, value: encoded)
+    }
 
     /// Saves a string value to the Keychain with device-only unlocked accessibility.
     private func saveKeychain(account: String, value: String) {

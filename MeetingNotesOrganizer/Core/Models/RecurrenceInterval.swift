@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Recurrence Interval
 
 /// Defines recurrence cadence options for periodic meetings.
-enum RecurrenceInterval: String, Codable, CaseIterable, Identifiable {
+enum RecurrenceInterval: String, Codable, CaseIterable, Identifiable, Sendable {
     case none = "None"
     case weekly = "Weekly"
     case monthly = "Monthly"

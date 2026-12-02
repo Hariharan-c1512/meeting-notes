@@ -9,6 +9,7 @@ final class MeetingDetailViewModel: ObservableObject {
     // MARK: - Published Properties
 
     @Published private(set) var meeting: Meeting?
+    @Published private(set) var scheduledOccurrenceMessage: String?
 
     // MARK: - Dependencies
 
@@ -46,5 +47,31 @@ final class MeetingDetailViewModel: ObservableObject {
     func deleteMeeting() {
         guard let meeting else { return }
         store.delete(meeting)
+    }
+
+    /// Creates and saves the next recurring meeting occurrence when recurrence is enabled.
+    @discardableResult
+    func scheduleNextOccurrence() -> Meeting? {
+        guard let meeting, meeting.recurrence != .none else { return nil }
+        let nextDate = meeting.recurrence.nextDate(after: meeting.date)
+        let nextMeeting = Meeting(
+            id: UUID(),
+            title: meeting.title,
+            date: nextDate,
+            project: meeting.project,
+            recurrence: meeting.recurrence,
+            attendees: meeting.attendees,
+            discussionPoints: [],
+            decisions: [],
+            actionItems: []
+        )
+        store.add(nextMeeting)
+        scheduledOccurrenceMessage = "Scheduled next occurrence for \(nextDate.formatted(date: .abbreviated, time: .shortened))."
+        return nextMeeting
+    }
+
+    /// Clears the scheduled occurrence notice banner.
+    func dismissScheduledNotice() {
+        scheduledOccurrenceMessage = nil
     }
 }

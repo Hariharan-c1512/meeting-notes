@@ -5,7 +5,7 @@ one responsibility per file, modular features, SwiftUI navigation and state mana
 
 ## 1. Project setup
 - Platform: iOS (iPhone/iPad) and macOS ("My Mac" via Mac Catalyst / native destinations).
-- Language: Swift 5.9+. Deployment target: iOS 16.0 / macOS 13.0 or later.
+- Language: Swift 5.9+. Deployment target: iOS 17.0 / macOS 14.0 or later (required for SwiftData and `PhotosPicker`).
 - UI framework: SwiftUI only. No storyboards or XIBs.
 - Cross-platform UI: use `#if os(iOS)` or cross-platform view helpers (`inlineNavigationBarTitle()`, `emailInputConfiguration()`, `.leadingBarItem`, `.trailingBarItem`, `secondarySystemCardBackground`) rather than platform-locked UIKit symbols (`navigationBarTitleDisplayMode`, `UIColor`).
 - Every target build must finish with **0 errors and 0 warnings**.
@@ -15,9 +15,9 @@ one responsibility per file, modular features, SwiftUI navigation and state mana
 ## 2. Architecture (MVVM)
 | Layer | Folder | Allowed to contain | Not allowed |
 |---|---|---|---|
-| Model | `Core/Models` | Plain `struct`/`enum` data, computed read-only values | UI imports (SwiftUI), storage code |
-| Services | `Core/Services` | Persistence, biometrics, Keychain authentication | Views, view-state |
-| Utilities | `Core/Utilities` | Pure helpers (validation, string extensions, sample data) | Stored app state |
+| Model | `Core/Models` | Plain `struct`/`enum` data, SwiftData `@Model` entities, computed read-only values | UI imports (SwiftUI), storage code |
+| Services | `Core/Services` | SwiftData store, notifications, profile images, biometrics, Keychain authentication | Views, view-state |
+| Utilities | `Core/Utilities` | Pure helpers (validation, string extensions, Markdown export formatting) | Stored app state |
 | ViewModel | `Core/Utilities/Features/<Feature>/ViewModels` | `@MainActor` `ObservableObject`, `@Published` state, validation, business rules | Layout code, `View` types |
 | View | `Core/Utilities/Features/<Feature>/Views` | SwiftUI views, layout, user-event forwarding | Business rules, direct storage calls |
 | Shared UI | `Shared/Components` & `Shared/Extensions` | Reusable views and cross-platform extensions | Feature-specific logic |
